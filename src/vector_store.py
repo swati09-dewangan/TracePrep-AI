@@ -1,4 +1,4 @@
-"""Persistent ChromaDB storage, retrieval and deletion."""
+"""ChromaDB storage, retrieval and deletion."""
 import hashlib
 from pathlib import Path
 
@@ -16,13 +16,13 @@ class VectorStoreError(Exception):
 
 
 class VectorStore:
-    def __init__(self, embeddings: Embeddings, path: Path = CHROMA_DB_PATH) -> None:
+    def __init__(self, embeddings: Embeddings, path: Path | None = CHROMA_DB_PATH, namespace: str = "") -> None:
         # One collection per embedding model: vectors from different models cannot be mixed.
         suffix = hashlib.sha256(EMBEDDING_MODEL.encode()).hexdigest()[:8]
         self._db = Chroma(
-            collection_name=f"traceprep_{suffix}",
+            collection_name=f"traceprep_{suffix}{namespace}",
             embedding_function=embeddings,
-            persist_directory=str(path),
+            persist_directory=str(path) if path else None,  # None keeps data in memory
             collection_metadata={"hnsw:space": "cosine"},
         )
 

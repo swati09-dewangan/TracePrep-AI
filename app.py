@@ -1,4 +1,7 @@
 """Streamlit interface for TracePrep AI."""
+import os
+from uuid import uuid4
+
 import streamlit as st
 
 from config import DEFAULT_TOP_K, MAX_CLAIMS, ConfigError
@@ -35,9 +38,16 @@ STYLE = """
 """
 
 
-@st.cache_resource
 def get_store() -> VectorStore:
-    return VectorStore(get_embeddings())
+    """One store per browser session, so visitors cannot see each other's files."""
+    st.secrets.load_if_toml_exists()  # makes deployed secrets available
+    if "store" not in st.session_state:
+        if os.getenv("PERSIST_LOCAL") == "true":
+            store = VectorStore(get_embeddings())
+        else:
+            store = VectorStore(get_embeddings(), path=None, namespace=f"_{uuid4().hex}")
+        st.session_state["store"] = store
+    return st.session_state["store"]
 
 
 def clear_results() -> None:
@@ -64,6 +74,7 @@ def show_sources(chunks, labels=None) -> None:
 
 
 def documents_tab(store: VectorStore) -> None:
+    st.caption("Files are sent to Google Gemini. Don't upload sensitive information.")
     files = st.file_uploader("Upload PDF or TXT files", type=["pdf", "txt"], accept_multiple_files=True)
     if st.button("🚀 Process documents", type="primary", disabled=not files):
         messages = []
